@@ -98,4 +98,42 @@ test.describe('Welcome back', () => {
 
     await expect(page).toHaveURL(/\/budget$/);
   });
+
+  test('Review suggests a category for each uncategorized transaction', async () => {
+    const accountPage = await new Navigation(page).goToAccountPage(
+      'Bank of America',
+    );
+    await accountPage.createSingleTransaction({
+      payee: 'Kroger',
+      debit: '12.34',
+    });
+    await accountPage.createSingleTransaction({
+      payee: 'Fast Internet',
+      debit: '50.00',
+    });
+    await welcomeBack.reopenBudgetLastSeenOn(SEVEN_DAYS_AGO);
+
+    await welcomeBack.reviewButton.click();
+
+    await expect(welcomeBack.reviewModal).toBeVisible();
+    await expect(welcomeBack.reviewModal.getByRole('listitem')).toHaveCount(2);
+    await expect(welcomeBack.reviewCategoryInput('Kroger')).toHaveValue(
+      'Clothing',
+    );
+    await expect(welcomeBack.reviewModal).toContainText(
+      'Suggested from past transactions',
+    );
+    await expect(welcomeBack.reviewCategoryInput('Fast Internet')).toHaveValue(
+      '',
+    );
+
+    await welcomeBack.reviewModal
+      .getByRole('button', { name: 'Cancel' })
+      .click();
+
+    await expect(welcomeBack.reviewModal).toBeHidden();
+    await expect(welcomeBack.uncategorizedSummary).toHaveText(
+      '2 transactions need a category',
+    );
+  });
 });

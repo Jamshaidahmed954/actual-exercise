@@ -659,6 +659,9 @@ export type Modal =
       };
     }
   | {
+      name: 'review-uncategorized';
+    }
+  | {
       name: 'confirm-delete';
       options: {
         message: string;

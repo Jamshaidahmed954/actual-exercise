@@ -7,8 +7,9 @@ import { theme } from '@actual-app/components/theme';
 import { radius, spacing } from '@actual-app/components/tokens';
 import { View } from '@actual-app/components/view';
 
-import { useNavigate } from '#hooks/useNavigate';
 import { useWelcomeBack } from '#hooks/useWelcomeBack';
+import { pushModal } from '#modals/modalsSlice';
+import { useDispatch } from '#redux';
 
 import { OverspentSection } from './OverspentSection';
 import { UncategorizedSection } from './UncategorizedSection';
@@ -52,7 +53,7 @@ type WelcomeBackPanelProps = {
 
 function WelcomeBackPanel({ onDismiss }: WelcomeBackPanelProps) {
   const { t } = useTranslation();
-  const navigate = useNavigate();
+  const dispatch = useDispatch();
 
   return (
     <section
@@ -97,8 +98,9 @@ function WelcomeBackPanel({ onDismiss }: WelcomeBackPanelProps) {
         </Button>
       </View>
       <UncategorizedSection
-        // Until the review modal lands, Review opens the uncategorized list.
-        onReview={() => navigate('/categories/uncategorized')}
+        onReview={() =>
+          dispatch(pushModal({ modal: { name: 'review-uncategorized' } }))
+        }
       />
       <OverspentSection />
     </section>

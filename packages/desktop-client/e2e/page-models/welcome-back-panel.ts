@@ -9,6 +9,7 @@ export class WelcomeBackPanel {
   readonly reviewButton: Locator;
   readonly overspentList: Locator;
   readonly goToBudgetButton: Locator;
+  readonly reviewModal: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -27,6 +28,13 @@ export class WelcomeBackPanel {
     this.goToBudgetButton = this.panel.getByRole('button', {
       name: 'Go to budget',
     });
+    this.reviewModal = page.getByRole('dialog', {
+      name: 'Review uncategorized transactions',
+    });
+  }
+
+  reviewCategoryInput(payee: string) {
+    return this.reviewModal.getByLabel(`Category for ${payee}`);
   }
 
   /**
