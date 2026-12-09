@@ -17,6 +17,8 @@ import { useAccounts } from '#hooks/useAccounts';
 import { useDateFormat } from '#hooks/useDateFormat';
 import { useFormat } from '#hooks/useFormat';
 import { usePayeesById } from '#hooks/usePayees';
+import { useSyncedPref } from '#hooks/useSyncedPref';
+import type { Modal as ModalType } from '#modals/modalsSlice';
 import { uncategorizedTransactions } from '#queries';
 import { aqlQuery } from '#queries/aqlQuery';
 
@@ -32,8 +34,16 @@ type ReviewRow = Pick<
  * Lists every transaction that needs a category, each preselected with a
  * suggested category the user can change or clear.
  */
-export function ReviewUncategorizedModal() {
+type ReviewUncategorizedModalProps = Extract<
+  ModalType,
+  { name: 'review-uncategorized' }
+>['options'];
+
+export function ReviewUncategorizedModal({
+  onCategorized,
+}: ReviewUncategorizedModalProps) {
   const rows = useReviewRows();
+  const [learnCategories = 'true'] = useSyncedPref('learn-categories');
   const [categoryOverrides, setCategoryOverrides] = useState<
     Map<string, string | null>
   >(new Map());
@@ -45,6 +55,25 @@ export function ReviewUncategorizedModal() {
 
   const setCategory = (id: string, category: string | null) =>
     setCategoryOverrides(prev => new Map(prev).set(id, category));
+
+  const acceptAll = async (close: () => void) => {
+    const updated = (rows ?? []).flatMap(row => {
+      const category = categoryFor(row);
+      return category ? [{ id: row.id, category }] : [];
+    });
+    // Close first: undo reopens whatever modal was open when the change
+    // was made, and undoing should land back on the panel, not here.
+    close();
+    if (updated.length === 0) {
+      return;
+    }
+    // One batch update is one undo step, so a single Undo reverts it all.
+    await send('transactions-batch-update', {
+      updated,
+      learnCategories: String(learnCategories) === 'true',
+    });
+    onCategorized(updated.length);
+  };
 
   return (
     <Modal
@@ -91,6 +120,13 @@ export function ReviewUncategorizedModal() {
           >
             <Button onPress={() => state.close()}>
               <Trans>Cancel</Trans>
+            </Button>
+            <Button
+              variant="primary"
+              isDisabled={!rows?.some(row => categoryFor(row))}
+              onPress={() => void acceptAll(() => state.close())}
+            >
+              <Trans>Accept all</Trans>
             </Button>
           </View>
         </>

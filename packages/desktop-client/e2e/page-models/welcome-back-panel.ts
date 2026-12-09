@@ -10,6 +10,8 @@ export class WelcomeBackPanel {
   readonly overspentList: Locator;
   readonly goToBudgetButton: Locator;
   readonly reviewModal: Locator;
+  readonly acceptAllButton: Locator;
+  readonly undoButton: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -31,10 +33,22 @@ export class WelcomeBackPanel {
     this.reviewModal = page.getByRole('dialog', {
       name: 'Review uncategorized transactions',
     });
+    this.acceptAllButton = this.reviewModal.getByRole('button', {
+      name: 'Accept all',
+    });
+    this.undoButton = this.panel.getByRole('button', { name: 'Undo' });
   }
 
   reviewCategoryInput(payee: string) {
     return this.reviewModal.getByLabel(`Category for ${payee}`);
+  }
+
+  async chooseReviewCategory(payee: string, category: string) {
+    const input = this.reviewCategoryInput(payee);
+    await input.click();
+    await input.selectText();
+    await input.pressSequentially(category);
+    await this.page.keyboard.press('Enter');
   }
 
   /**

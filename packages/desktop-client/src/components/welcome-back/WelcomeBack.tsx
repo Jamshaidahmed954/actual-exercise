@@ -8,8 +8,6 @@ import { radius, spacing } from '@actual-app/components/tokens';
 import { View } from '@actual-app/components/view';
 
 import { useWelcomeBack } from '#hooks/useWelcomeBack';
-import { pushModal } from '#modals/modalsSlice';
-import { useDispatch } from '#redux';
 
 import { OverspentSection } from './OverspentSection';
 import { UncategorizedSection } from './UncategorizedSection';
@@ -53,7 +51,6 @@ type WelcomeBackPanelProps = {
 
 function WelcomeBackPanel({ onDismiss }: WelcomeBackPanelProps) {
   const { t } = useTranslation();
-  const dispatch = useDispatch();
 
   return (
     <section
@@ -97,11 +94,7 @@ function WelcomeBackPanel({ onDismiss }: WelcomeBackPanelProps) {
           <Trans>Dismiss</Trans>
         </Button>
       </View>
-      <UncategorizedSection
-        onReview={() =>
-          dispatch(pushModal({ modal: { name: 'review-uncategorized' } }))
-        }
-      />
+      <UncategorizedSection />
       <OverspentSection />
     </section>
   );

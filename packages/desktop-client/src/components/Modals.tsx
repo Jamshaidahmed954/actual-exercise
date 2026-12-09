@@ -177,7 +177,7 @@ export function Modals() {
           return <ConvertToScheduleModal key={key} {...modal.options} />;
 
         case 'review-uncategorized':
-          return <ReviewUncategorizedModal key={key} />;
+          return <ReviewUncategorizedModal key={key} {...modal.options} />;
 
         case 'confirm-delete':
           return <ConfirmDeleteModal key={key} {...modal.options} />;

@@ -660,6 +660,10 @@ export type Modal =
     }
   | {
       name: 'review-uncategorized';
+      options: {
+        /** Called after Accept all with how many transactions were categorized. */
+        onCategorized: (count: number) => void;
+      };
     }
   | {
       name: 'confirm-delete';

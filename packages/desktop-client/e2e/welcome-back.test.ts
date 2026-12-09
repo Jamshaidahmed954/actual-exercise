@@ -136,4 +136,84 @@ test.describe('Welcome back', () => {
       '2 transactions need a category',
     );
   });
+
+  test('Accept all categorizes every transaction and one Undo reverts the batch', async () => {
+    const navigation = new Navigation(page);
+    let accountPage = await navigation.goToAccountPage('Bank of America');
+    await accountPage.createSingleTransaction({
+      payee: 'Kroger',
+      debit: '12.34',
+    });
+    await accountPage.createSingleTransaction({
+      payee: 'Fast Internet',
+      debit: '50.00',
+    });
+    await welcomeBack.reopenBudgetLastSeenOn(SEVEN_DAYS_AGO);
+
+    await welcomeBack.reviewButton.click();
+    await expect(welcomeBack.reviewCategoryInput('Kroger')).toHaveValue(
+      'Clothing',
+    );
+    // Override one suggestion and fill in the row that had none.
+    await welcomeBack.chooseReviewCategory('Kroger', 'Food');
+    await welcomeBack.chooseReviewCategory('Fast Internet', 'General');
+    await welcomeBack.acceptAllButton.click();
+
+    await expect(welcomeBack.reviewModal).toBeHidden();
+    await expect(welcomeBack.panel).toContainText('Categorized 2 transactions');
+    await expect(welcomeBack.uncategorizedSummary).toHaveText(
+      'All caught up: every transaction has a category.',
+    );
+    await expect(page.getByText(/uncategorized transactions?$/)).toBeHidden();
+
+    accountPage = await navigation.goToAccountPage('Bank of America');
+    const row = (text: string) =>
+      accountPage.transactionTableRow.filter({ hasText: text });
+    await expect(row('Kroger').filter({ hasText: '12.34' })).toContainText(
+      'Food',
+    );
+    await expect(
+      row('Fast Internet').filter({ hasText: '50.00' }).first(),
+    ).toContainText('General');
+
+    await welcomeBack.undoButton.click();
+
+    await expect(welcomeBack.uncategorizedSummary).toHaveText(
+      '2 transactions need a category',
+    );
+    await expect(page.getByText('2 uncategorized transactions')).toBeVisible();
+
+    await welcomeBack.dismissButton.click();
+    await expect(welcomeBack.heading).toBeHidden();
+  });
+
+  test('Cmd/Ctrl+Z also reverts the whole batch', async () => {
+    const accountPage = await new Navigation(page).goToAccountPage(
+      'Bank of America',
+    );
+    await accountPage.createSingleTransaction({
+      payee: 'Kroger',
+      debit: '12.34',
+    });
+    await accountPage.createSingleTransaction({
+      payee: 'Kroger',
+      debit: '7.00',
+    });
+    await welcomeBack.reopenBudgetLastSeenOn(SEVEN_DAYS_AGO);
+
+    await welcomeBack.reviewButton.click();
+    await expect(welcomeBack.reviewCategoryInput('Kroger').first()).toHaveValue(
+      'Clothing',
+    );
+    await welcomeBack.acceptAllButton.click();
+    await expect(welcomeBack.uncategorizedSummary).toHaveText(
+      'All caught up: every transaction has a category.',
+    );
+
+    await page.keyboard.press('ControlOrMeta+z');
+
+    await expect(welcomeBack.uncategorizedSummary).toHaveText(
+      '2 transactions need a category',
+    );
+  });
 });
