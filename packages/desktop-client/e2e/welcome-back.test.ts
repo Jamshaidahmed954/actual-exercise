@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures';
+import { AccountPage } from './page-models/account-page';
 import { ConfigurationPage } from './page-models/configuration-page';
 import { Navigation } from './page-models/navigation';
 import { WelcomeBackPanel } from './page-models/welcome-back-panel';
@@ -8,6 +9,7 @@ import { WelcomeBackPanel } from './page-models/welcome-back-panel';
 // Under Playwright the app's "today" is always 2017-01-01.
 const SEVEN_DAYS_AGO = '2016-12-25';
 const SIX_DAYS_AGO = '2016-12-26';
+const EIGHT_DAYS_AGO = '2016-12-24';
 
 test.describe('Welcome back', () => {
   let page: Page;
@@ -46,6 +48,31 @@ test.describe('Welcome back', () => {
     await expect(welcomeBack.heading).toBeHidden();
   });
 
+  test('greets when QA tooling writes the date without JSON quotes', async () => {
+    await welcomeBack.reopenBudgetLastSeenOn(SEVEN_DAYS_AGO, {
+      format: 'bare',
+    });
+
+    await expect(welcomeBack.heading).toBeVisible();
+  });
+
+  test('keeps the greeting for a wide screen when opened on a narrow one', async () => {
+    await welcomeBack.setLastSeen(EIGHT_DAYS_AGO);
+    await page.setViewportSize({ width: 375, height: 800 });
+    await page.reload();
+    await page.getByTestId('budget-table-header').waitFor();
+
+    await expect(welcomeBack.heading).toBeHidden();
+    expect(await welcomeBack.storedLastSeen()).toBe(
+      JSON.stringify(EIGHT_DAYS_AGO),
+    );
+
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await page.reload();
+
+    await expect(welcomeBack.heading).toBeVisible();
+  });
+
   test('shows how many transactions need a category, matching the top bar', async () => {
     const accountPage = await new Navigation(page).goToAccountPage(
       'Bank of America',
@@ -66,6 +93,48 @@ test.describe('Welcome back', () => {
       '2 transactions need a category',
     );
     await expect(welcomeBack.reviewButton).toBeVisible();
+  });
+
+  test('the top-bar count, the panel and the uncategorized list agree', async () => {
+    const accountPage = await new Navigation(page).goToAccountPage(
+      'Bank of America',
+    );
+    await accountPage.createSingleTransaction({
+      payee: 'Kroger',
+      debit: '12.34',
+    });
+    await accountPage.createSingleTransaction({
+      payee: 'Fast Internet',
+      debit: '50.00',
+    });
+    // A transfer between two on-budget accounts never takes a category, so
+    // neither leg may be counted. The old top-bar count included both.
+    await accountPage.createSingleTransaction({
+      payee: 'Ally Savings',
+      notes: 'On-budget transfer',
+      debit: '25.00',
+    });
+
+    await welcomeBack.reopenBudgetLastSeenOn(EIGHT_DAYS_AGO);
+
+    const topBarCount = page.getByRole('button', {
+      name: '2 uncategorized transactions',
+    });
+    await expect(topBarCount).toBeVisible();
+    await expect(welcomeBack.uncategorizedSummary).toHaveText(
+      '2 transactions need a category',
+    );
+
+    await topBarCount.click();
+
+    await expect(page).toHaveURL(/\/categories\/uncategorized$/);
+    const uncategorizedList = new AccountPage(page);
+    await expect(uncategorizedList.transactionTableRow).toHaveCount(2);
+    await expect(
+      uncategorizedList.transactionTableRow.filter({
+        hasText: 'On-budget transfer',
+      }),
+    ).toHaveCount(0);
   });
 
   test('says all caught up when nothing needs a category', async () => {
@@ -148,7 +217,7 @@ test.describe('Welcome back', () => {
       payee: 'Fast Internet',
       debit: '50.00',
     });
-    await welcomeBack.reopenBudgetLastSeenOn(SEVEN_DAYS_AGO);
+    await welcomeBack.reopenBudgetLastSeenOn(EIGHT_DAYS_AGO);
 
     await welcomeBack.reviewButton.click();
     await expect(welcomeBack.reviewCategoryInput('Kroger')).toHaveValue(
@@ -214,6 +283,51 @@ test.describe('Welcome back', () => {
 
     await expect(welcomeBack.uncategorizedSummary).toHaveText(
       '2 transactions need a category',
+    );
+    // The batch is undone, so its Undo button no longer applies.
+    await expect(welcomeBack.undoButton).toBeHidden();
+  });
+
+  test('Undo never reverts a change made after the batch', async () => {
+    const navigation = new Navigation(page);
+    const accountPage = await navigation.goToAccountPage('Bank of America');
+    await accountPage.createSingleTransaction({
+      payee: 'Kroger',
+      debit: '12.34',
+    });
+    await welcomeBack.reopenBudgetLastSeenOn(EIGHT_DAYS_AGO);
+
+    await welcomeBack.reviewButton.click();
+    await expect(welcomeBack.reviewCategoryInput('Kroger')).toHaveValue(
+      'Clothing',
+    );
+    await welcomeBack.acceptAllButton.click();
+    await expect(welcomeBack.uncategorizedSummary).toHaveText(
+      'All caught up: every transaction has a category.',
+    );
+
+    // A later, unrelated edit that leaves the uncategorized count unchanged.
+    await accountPage.createSingleTransaction({
+      payee: 'Corner Cafe',
+      notes: 'Made after the batch',
+      category: 'Food',
+      debit: '8.50',
+    });
+    const laterEdit = accountPage.transactionTableRow.filter({
+      hasText: 'Made after the batch',
+    });
+    await expect(laterEdit).toHaveCount(1);
+
+    await welcomeBack.undoButton.click();
+
+    await expect(
+      page.getByText('other changes were made after them'),
+    ).toBeVisible();
+    await expect(welcomeBack.undoButton).toBeHidden();
+    // Neither the later edit nor the batch was undone.
+    await expect(laterEdit).toHaveCount(1);
+    await expect(welcomeBack.uncategorizedSummary).toHaveText(
+      'All caught up: every transaction has a category.',
     );
   });
 });

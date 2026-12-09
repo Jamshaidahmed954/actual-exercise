@@ -19,8 +19,10 @@ import { useFormat } from '#hooks/useFormat';
 import { usePayeesById } from '#hooks/usePayees';
 import { useSyncedPref } from '#hooks/useSyncedPref';
 import type { Modal as ModalType } from '#modals/modalsSlice';
+import { addNotification } from '#notifications/notificationsSlice';
 import { uncategorizedTransactions } from '#queries';
 import { aqlQuery } from '#queries/aqlQuery';
+import { useDispatch } from '#redux';
 
 type ReviewRow = Pick<
   TransactionEntity,
@@ -42,7 +44,9 @@ type ReviewUncategorizedModalProps = Extract<
 export function ReviewUncategorizedModal({
   onCategorized,
 }: ReviewUncategorizedModalProps) {
-  const rows = useReviewRows();
+  const { t } = useTranslation();
+  const dispatch = useDispatch();
+  const { rows, hasError } = useReviewRows();
   const [learnCategories = 'true'] = useSyncedPref('learn-categories');
   const [categoryOverrides, setCategoryOverrides] = useState<
     Map<string, string | null>
@@ -68,18 +72,38 @@ export function ReviewUncategorizedModal({
       return;
     }
     // One batch update is one undo step, so a single Undo reverts it all.
-    await send('transactions-batch-update', {
-      updated,
-      learnCategories: String(learnCategories) === 'true',
-    });
-    onCategorized(updated.length);
+    try {
+      await send('transactions-batch-update', {
+        updated,
+        learnCategories: String(learnCategories) === 'true',
+      });
+    } catch {
+      // Some categories may have been saved before the failure; the panel's
+      // count is live, so it shows what is left.
+      dispatch(
+        addNotification({
+          notification: {
+            type: 'error',
+            message: t(
+              'Something went wrong while saving the categories. The count in the Welcome back panel shows how many transactions still need one.',
+            ),
+          },
+        }),
+      );
+      return;
+    }
+    // Remember which undo step is the batch, so the panel's Undo can check
+    // it is still the latest change before undoing.
+    // Without it the panel's Undo explains instead of undoing.
+    const undoId = await send('undo-latest-id').catch(() => null);
+    onCategorized({ categorized: updated.length, undoId });
   };
 
   return (
     <Modal
       name="review-uncategorized"
       ariaLabelledBy="review-uncategorized-title"
-      isLoading={rows === null}
+      isLoading={rows === null && !hasError}
       containerProps={{ style: { width: 800, maxWidth: '90vw' } }}
     >
       {({ state }) => (
@@ -92,6 +116,14 @@ export function ReviewUncategorizedModal({
             }
             rightContent={<ModalCloseButton onPress={() => state.close()} />}
           />
+          {hasError && (
+            <Text role="alert" style={{ color: theme.errorText }}>
+              <Trans>
+                The transactions could not be loaded. Close this window and try
+                again.
+              </Trans>
+            </Text>
+          )}
           <ul
             style={{
               listStyle: 'none',
@@ -137,6 +169,7 @@ export function ReviewUncategorizedModal({
 
 function useReviewRows() {
   const [rows, setRows] = useState<ReviewRow[] | null>(null);
+  const [hasError, setHasError] = useState(false);
 
   useEffect(() => {
     let isCancelled = false;
@@ -168,13 +201,17 @@ function useReviewRows() {
       }
     }
 
-    void load();
+    load().catch(() => {
+      if (!isCancelled) {
+        setHasError(true);
+      }
+    });
     return () => {
       isCancelled = true;
     };
   }, []);
 
-  return rows;
+  return { rows, hasError };
 }
 
 type ReviewRowItemProps = {

@@ -1,4 +1,4 @@
-import { shouldShowWelcomeBack } from './useWelcomeBack';
+import { readLastSeen, shouldShowWelcomeBack } from './useWelcomeBack';
 
 describe('shouldShowWelcomeBack', () => {
   const today = '2026-12-09';
@@ -32,5 +32,27 @@ describe('shouldShowWelcomeBack', () => {
 
   it('does not show when the stored date is in the future', () => {
     expect(shouldShowWelcomeBack('2026-12-20', today)).toBe(false);
+  });
+});
+
+describe('readLastSeen', () => {
+  it('reads the JSON-quoted date the app writes', () => {
+    expect(readLastSeen('"2026-12-01"')).toBe('2026-12-01');
+  });
+
+  it('reads a bare date, as QA tooling may write it', () => {
+    expect(readLastSeen('2026-12-01')).toBe('2026-12-01');
+  });
+
+  it('passes other text on, for the show decision to reject', () => {
+    expect(readLastSeen('yesterday')).toBe('yesterday');
+    expect(shouldShowWelcomeBack(readLastSeen('yesterday'), '2026-12-09')).toBe(
+      false,
+    );
+  });
+
+  it('ignores JSON that is not a string', () => {
+    expect(readLastSeen('20261201')).toBeUndefined();
+    expect(readLastSeen('null')).toBeUndefined();
   });
 });

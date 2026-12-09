@@ -1,23 +1,19 @@
-import { useState } from 'react';
-import { Trans } from 'react-i18next';
+import { useEffect, useState } from 'react';
+import { Trans, useTranslation } from 'react-i18next';
 
 import { Button } from '@actual-app/components/button';
 import { Text } from '@actual-app/components/text';
 import { theme } from '@actual-app/components/theme';
 import { spacing } from '@actual-app/components/tokens';
 import { View } from '@actual-app/components/view';
+import { listen, send } from '@actual-app/core/platform/client/connection';
 
 import { useSheetValue } from '#hooks/useSheetValue';
 import { pushModal } from '#modals/modalsSlice';
+import { addNotification } from '#notifications/notificationsSlice';
 import { useDispatch } from '#redux';
 import * as bindings from '#spreadsheet/bindings';
 import { undo } from '#undo';
-
-type AcceptedBatch = {
-  categorized: number;
-  /** The uncategorized count the batch should leave behind. */
-  countAfter: number;
-};
 
 /**
  * How many transactions still need a category, with a Review button that
@@ -25,47 +21,63 @@ type AcceptedBatch = {
  * so the two numbers always agree.
  */
 export function UncategorizedSection() {
+  const { t } = useTranslation();
   const dispatch = useDispatch();
   const count: number | null = useSheetValue(bindings.uncategorizedCount());
   const [acceptedBatch, setAcceptedBatch] = useState<AcceptedBatch | null>(
     null,
   );
 
+  // Any undo or redo (Cmd/Ctrl+Z included) changes what Undo would revert,
+  // so the batch's Undo button no longer applies.
+  useEffect(() => listen('undo-event', () => setAcceptedBatch(null)), []);
+
   if (count === null) {
     return null;
   }
 
-  // Offer Undo only while the count is what the batch left. Any other change
-  // (including Cmd/Ctrl+Z) hides it, so it can never undo something else.
-  const canUndoBatch =
-    acceptedBatch !== null && count === acceptedBatch.countAfter;
-
   const review = () => {
-    const countBefore = count;
+    setAcceptedBatch(null);
     dispatch(
       pushModal({
         modal: {
           name: 'review-uncategorized',
-          options: {
-            onCategorized: categorized =>
-              setAcceptedBatch({
-                categorized,
-                countAfter: countBefore - categorized,
-              }),
-          },
+          options: { onCategorized: setAcceptedBatch },
         },
       }),
     );
   };
 
-  const undoBatch = () => {
+  const undoBatch = async () => {
+    if (acceptedBatch === null) {
+      return;
+    }
     setAcceptedBatch(null);
-    undo();
+    // Undo reverts whatever changed last. Only use it while that is still
+    // the batch; otherwise it would undo the user's later edit instead.
+    const latestUndoId = await send('undo-latest-id');
+    if (
+      acceptedBatch.undoId !== null &&
+      latestUndoId === acceptedBatch.undoId
+    ) {
+      undo();
+      return;
+    }
+    dispatch(
+      addNotification({
+        notification: {
+          type: 'message',
+          message: t(
+            "The categorized transactions can't be undone here because other changes were made after them. Change their categories in the transaction list instead.",
+          ),
+        },
+      }),
+    );
   };
 
   return (
     <View style={{ gap: spacing.sm }}>
-      {canUndoBatch && (
+      {acceptedBatch !== null && (
         <output
           style={{
             display: 'flex',
@@ -83,7 +95,7 @@ export function UncategorizedSection() {
               </Trans>
             )}
           </Text>
-          <Button variant="normal" onPress={undoBatch}>
+          <Button variant="normal" onPress={() => void undoBatch()}>
             <Trans>Undo</Trans>
           </Button>
         </output>
@@ -120,3 +132,9 @@ export function UncategorizedSection() {
     </View>
   );
 }
+
+type AcceptedBatch = {
+  categorized: number;
+  /** The undo step that reverts the batch, from `undo-latest-id`. */
+  undoId: number | null;
+};

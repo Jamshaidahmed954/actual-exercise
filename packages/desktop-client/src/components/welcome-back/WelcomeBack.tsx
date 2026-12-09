@@ -22,12 +22,25 @@ const TITLEBAR_HEIGHT = 36;
  * Decides on each budget open whether the user has been away long enough to
  * be greeted, and shows the "Welcome back" panel if so. Mount it once per
  * budget, keyed by budget id.
+ *
+ * The panel has no narrow (mobile) layout yet. On a narrow screen the visit
+ * is not recorded either, so the greeting is still there next time the
+ * budget is opened on a wide screen.
  */
 export function WelcomeBack() {
-  const { isVisible, dismiss } = useWelcomeBack();
   const { isNarrowWidth } = useResponsive();
 
-  if (!isVisible || isNarrowWidth) {
+  if (isNarrowWidth) {
+    return null;
+  }
+
+  return <WideWelcomeBack />;
+}
+
+function WideWelcomeBack() {
+  const { isVisible, dismiss } = useWelcomeBack();
+
+  if (!isVisible) {
     return null;
   }
 

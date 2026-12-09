@@ -56,18 +56,41 @@ export class WelcomeBackPanel {
    * `welcomeBack.lastSeen` local pref, then reopen the budget on the current
    * page.
    */
-  async reopenBudgetLastSeenOn(lastSeen: string) {
-    await this.page.evaluate(value => {
-      const key = Object.keys(localStorage).find(k =>
-        k.endsWith('-welcomeBack.lastSeen'),
-      );
-      if (!key) {
-        throw new Error('welcomeBack.lastSeen pref was never written');
-      }
-      localStorage.setItem(key, JSON.stringify(value));
-    }, lastSeen);
+  async reopenBudgetLastSeenOn(
+    lastSeen: string,
+    { format = 'json' }: { format?: 'json' | 'bare' } = {},
+  ) {
+    await this.setLastSeen(lastSeen, format);
     await this.page.reload();
     // Wait for the budget to load on whichever page it reopens to.
     await this.page.getByText('All accounts').first().waitFor();
+  }
+
+  /** The stored `welcomeBack.lastSeen` value, exactly as in localStorage. */
+  async storedLastSeen() {
+    return this.page.evaluate(() => {
+      const key = Object.keys(localStorage).find(k =>
+        k.endsWith('-welcomeBack.lastSeen'),
+      );
+      return key ? localStorage.getItem(key) : null;
+    });
+  }
+
+  async setLastSeen(lastSeen: string, format: 'json' | 'bare' = 'json') {
+    await this.page.evaluate(
+      ({ value, format }) => {
+        const key = Object.keys(localStorage).find(k =>
+          k.endsWith('-welcomeBack.lastSeen'),
+        );
+        if (!key) {
+          throw new Error('welcomeBack.lastSeen pref was never written');
+        }
+        localStorage.setItem(
+          key,
+          format === 'json' ? JSON.stringify(value) : value,
+        );
+      },
+      { value: lastSeen, format },
+    );
   }
 }

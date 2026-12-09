@@ -5,8 +5,9 @@ import {
   differenceInCalendarDays,
   isValidYearMonthDay,
 } from '@actual-app/core/shared/months';
+import { useLocalStorage } from 'usehooks-ts';
 
-import { useLocalPref } from './useLocalPref';
+import { useMetadataPref } from './useMetadataPref';
 
 const DAYS_AWAY_THRESHOLD = 7;
 
@@ -32,7 +33,7 @@ export function shouldShowWelcomeBack(
  * budget (keyed by budget id) so the decision runs on each budget open.
  */
 export function useWelcomeBack() {
-  const [lastSeen, setLastSeen] = useLocalPref('welcomeBack.lastSeen');
+  const [lastSeen, setLastSeen] = useLastSeenPref();
   const [isVisible, setIsVisible] = useState(() =>
     shouldShowWelcomeBack(lastSeen, currentDay()),
   );
@@ -41,4 +42,31 @@ export function useWelcomeBack() {
   useEffect(() => recordVisit(), []);
 
   return { isVisible, dismiss: () => setIsVisible(false) };
+}
+
+/**
+ * The `welcomeBack.lastSeen` local pref. Like every local pref it is stored
+ * as JSON (`"2026-12-01"`), but QA tooling may write a bare `2026-12-01`, so
+ * both are read. Anything else is passed on as-is, and the show decision
+ * treats it as malformed.
+ */
+function useLastSeenPref() {
+  const [budgetId] = useMetadataPref('id');
+  return useLocalStorage<string | undefined>(
+    `${budgetId}-welcomeBack.lastSeen`,
+    undefined,
+    {
+      deserializer: readLastSeen,
+      serializer: JSON.stringify,
+    },
+  );
+}
+
+export function readLastSeen(stored: string): string | undefined {
+  try {
+    const value: unknown = JSON.parse(stored);
+    return typeof value === 'string' ? value : undefined;
+  } catch {
+    return stored;
+  }
 }

@@ -121,7 +121,8 @@ export type LocalPrefs = Partial<{
   /**
    * Day (`YYYY-MM-DD`, local time) this budget was last opened on this
    * device. Decides whether to show the "Welcome back" panel. QA tooling sets
-   * it to simulate time away, so keep the name and format.
+   * it to simulate time away, so keep the name and format. Stored as JSON
+   * (`"2026-12-01"`) like other local prefs; a bare `2026-12-01` is read too.
    */
   'welcomeBack.lastSeen': string;
 }>;
