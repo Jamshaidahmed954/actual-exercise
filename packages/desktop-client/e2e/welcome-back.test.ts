@@ -76,4 +76,26 @@ test.describe('Welcome back', () => {
     );
     await expect(welcomeBack.reviewButton).toBeHidden();
   });
+
+  test("lists this month's overspent categories with their amounts", async () => {
+    await welcomeBack.reopenBudgetLastSeenOn(SEVEN_DAYS_AGO);
+
+    const clothing = welcomeBack.overspentList.getByRole('listitem', {
+      name: 'Clothing',
+    });
+    await expect(clothing).toBeVisible();
+    await expect(clothing).toContainText('-60.00');
+    await expect(
+      welcomeBack.overspentList.getByRole('listitem', { name: 'Food' }),
+    ).toBeHidden();
+  });
+
+  test('Go to budget opens the budget page from anywhere', async () => {
+    await new Navigation(page).goToReportsPage();
+    await welcomeBack.reopenBudgetLastSeenOn(SEVEN_DAYS_AGO);
+
+    await welcomeBack.goToBudgetButton.click();
+
+    await expect(page).toHaveURL(/\/budget$/);
+  });
 });

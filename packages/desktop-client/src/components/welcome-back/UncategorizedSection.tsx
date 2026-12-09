@@ -44,7 +44,11 @@ export function UncategorizedSection({ onReview }: UncategorizedSectionProps) {
       }}
     >
       <Text data-testid="welcome-back-uncategorized">
-        <Trans count={count}>{{ count }} transactions need a category</Trans>
+        {count === 1 ? (
+          <Trans>1 transaction needs a category</Trans>
+        ) : (
+          <Trans count={count}>{{ count }} transactions need a category</Trans>
+        )}
       </Text>
       <Button variant="primary" onPress={onReview}>
         <Trans>Review</Trans>

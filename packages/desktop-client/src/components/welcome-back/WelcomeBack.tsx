@@ -10,6 +10,7 @@ import { View } from '@actual-app/components/view';
 import { useNavigate } from '#hooks/useNavigate';
 import { useWelcomeBack } from '#hooks/useWelcomeBack';
 
+import { OverspentSection } from './OverspentSection';
 import { UncategorizedSection } from './UncategorizedSection';
 
 // The titlebar floats over the top 36px of every desktop page, and each page
@@ -99,6 +100,7 @@ function WelcomeBackPanel({ onDismiss }: WelcomeBackPanelProps) {
         // Until the review modal lands, Review opens the uncategorized list.
         onReview={() => navigate('/categories/uncategorized')}
       />
+      <OverspentSection />
     </section>
   );
 }

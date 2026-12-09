@@ -7,6 +7,8 @@ export class WelcomeBackPanel {
   readonly dismissButton: Locator;
   readonly uncategorizedSummary: Locator;
   readonly reviewButton: Locator;
+  readonly overspentList: Locator;
+  readonly goToBudgetButton: Locator;
 
   constructor(page: Page) {
     this.page = page;
@@ -19,6 +21,12 @@ export class WelcomeBackPanel {
       'welcome-back-uncategorized',
     );
     this.reviewButton = this.panel.getByRole('button', { name: 'Review' });
+    this.overspentList = this.panel.getByRole('list', {
+      name: 'Overspent this month',
+    });
+    this.goToBudgetButton = this.panel.getByRole('button', {
+      name: 'Go to budget',
+    });
   }
 
   /**
