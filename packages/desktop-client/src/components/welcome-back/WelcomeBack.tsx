@@ -7,7 +7,10 @@ import { theme } from '@actual-app/components/theme';
 import { radius, spacing } from '@actual-app/components/tokens';
 import { View } from '@actual-app/components/view';
 
+import { useNavigate } from '#hooks/useNavigate';
 import { useWelcomeBack } from '#hooks/useWelcomeBack';
+
+import { UncategorizedSection } from './UncategorizedSection';
 
 // The titlebar floats over the top 36px of every desktop page, and each page
 // pads itself by that much. The panel sits just below the titlebar, and the
@@ -48,6 +51,7 @@ type WelcomeBackPanelProps = {
 
 function WelcomeBackPanel({ onDismiss }: WelcomeBackPanelProps) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
 
   return (
     <section
@@ -91,6 +95,10 @@ function WelcomeBackPanel({ onDismiss }: WelcomeBackPanelProps) {
           <Trans>Dismiss</Trans>
         </Button>
       </View>
+      <UncategorizedSection
+        // Until the review modal lands, Review opens the uncategorized list.
+        onReview={() => navigate('/categories/uncategorized')}
+      />
     </section>
   );
 }
